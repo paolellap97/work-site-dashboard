@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cantieri</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0F6B7A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cantieri">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#F3F5F0;--surface:#FFFFFF;--ink:#17262E;--mute:#66757C;--line:#DEE4DA;--accent:#0F6B7A;--in:#2C7A59;--out:#B03A52;--satc:#3B5B9E;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+h1,h2,.big{font-family:"Bricolage Grotesque",Figtree,sans-serif;margin:0}
+h1{font-size:25px;letter-spacing:-.01em}
+h2{font-size:16px;margin-bottom:10px}
+.sub{color:var(--mute);margin:2px 0 16px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+button,input,select{font:inherit;color:var(--ink)}
+input,select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--mute);margin:9px 0 3px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:18px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{background:var(--accent);color:var(--on);border:0;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}
+.btn.gh{background:none;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn.w{width:100%;margin-top:12px}
+.chip{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:5px 12px;margin:0 6px 6px 0;cursor:pointer;font-size:13px}
+.chip.sel{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);border-bottom:1px solid var(--ink);padding:6px 4px;font-weight:600;white-space:nowrap}
+td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+.del{background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;padding:2px 4px}
+.empty{color:var(--mute);padding:8px 0}
+.navrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:4px}
+.cal span{text-align:center;font-size:11px;color:var(--mute);padding:2px 0}
+.cal button{aspect-ratio:1;border:1px solid var(--line);background:var(--bg);border-radius:6px;position:relative;padding:0;cursor:pointer;font-size:13px}
+.cal button.today{border-color:var(--accent);border-width:2px}
+.cal button.sel{background:var(--accent);color:var(--on)}
+.cal button i{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.cal button.sel i{background:var(--on)}
+.cal button.sun,.cal button.hol{color:var(--out)}
+.cal button.sat{color:var(--satc)}
+.cal button.hol{background:rgba(214,45,60,.18)}
+.cal button.sel{background:var(--accent);color:var(--on)}
+dialog{border:1px solid var(--line);border-radius:12px;padding:18px;width:min(340px,90vw);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(23,38,46,.45)}
+.holline{font-size:12px;color:var(--mute);margin:0 0 10px;min-height:16px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.pos{color:var(--in)}
+.neg{color:var(--out)}
+.entry{border-bottom:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;gap:8px}
+.entry:last-child{border-bottom:0}
+svg text{fill:var(--mute);font-size:11px;font-family:Figtree,sans-serif}
+[hidden]{display:none!important}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs button{flex:1;background:none;border:0;border-top:3px solid transparent;padding:12px 4px;font-weight:600;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--accent)}
+#expMsg{font-size:12px;color:var(--mute);margin-top:6px}
+@media (max-width:480px){h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top">
+<div><h1>Cantieri</h1><p class="sub">Gestione lavori, cantieri e incassi</p></div>
+<div style="text-align:right"><button class="btn gh" id="exp" type="button">Esporta Excel</button><div id="expMsg"></div></div>
+</div>
+
+<section id="v-ins" role="tabpanel">
+<div class="card">
+<h2>Nuovo movimento</h2>
+<form id="fi" autocomplete="off">
+<div class="row2">
+<div><label for="i-d">Data</label><input type="date" id="i-d" required></div>
+<div><label for="i-t">Tipo</label><select id="i-t"><option value="e">Entrata (cliente)</option><option value="u">Uscita (fornitore)</option></select></div>
+</div>
+<div class="row2">
+<div><label for="i-c" id="i-c-lbl">Cliente</label><input type="text" id="i-c" list="dl-cl" placeholder="Es. Mario Rossi" required></div>
+<div><label for="i-a">Importo (€)</label><input type="number" id="i-a" step="0.01" min="0.01" required></div>
+</div>
+<label for="i-n">Note</label><input type="text" id="i-n" placeholder="Facoltativo">
+<datalist id="dl-cl"></datalist>
+<button class="btn w" type="submit">Aggiungi movimento</button>
+</form>
+</div>
+<div class="card"><h2>Movimenti</h2><div class="tw" id="tbl-ins"></div></div>
+</section>
+
+<section id="v-cal" role="tabpanel" hidden>
+<div class="card">
+<div class="navrow"><button class="btn gh" id="cPrev" type="button">‹</button><b id="cLbl"></b><button class="btn gh" id="cNext" type="button">›</button></div>
+<div class="cal" id="cGrid"></div>
+<div class="holline" id="holLine"></div>
+<div id="dayBox"></div>
+</div>
+<div class="card"><h2>Cantieri</h2><div id="siteChips"></div><div id="siteBox"></div></div>
+</section>
+
+<section id="v-rie" role="tabpanel" hidden>
+<div class="card">
+<div class="navrow"><button class="btn gh" id="yPrev" type="button">‹</button><b id="yLbl"></b><button class="btn gh" id="yNext" type="button">›</button></div>
+<svg id="chart" viewBox="0 0 600 220" style="width:100%;height:auto"></svg>
+<div class="legend"><span><i style="background:var(--in)"></i>Entrate clienti</span><span><i style="background:var(--out)"></i>Uscite fornitori</span></div>
+</div>
+<div class="card"><h2>Clienti</h2><div id="cliChips"></div><div id="cliBox"></div></div>
+<div class="card"><h2>Fornitori</h2><div id="fornChips"></div><div id="fornBox"></div></div>
+</section>
+</div>
+
+<dialog id="dlg">
+<h2>Confermi l’eliminazione?</h2>
+<p class="sub" id="dlgTxt"></p>
+<div class="row2"><button class="btn gh" id="dlgNo" type="button">Annulla</button><button class="btn" id="dlgYes" type="button" style="background:var(--out)">Elimina</button></div>
+</dialog>
+
+<div class="tabs">
+<button data-t="v-ins" aria-selected="true">Inserimenti</button>
+<button data-t="v-cal" aria-selected="false">Calendario</button>
+<button data-t="v-rie" aria-selected="false">Riepilogo</button>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const KEY='cantieriData';
+function loadState(){try{const v=JSON.parse(localStorage.getItem(KEY));if(!v||!v.ins||!v.cal)return {ins:[],cal:[]};v.ins.forEach(r=>{if(r.t!=='e'&&r.t!=='u')r.t='e'});return v}catch(e){return {ins:[],cal:[]}}}
+const state=loadState();
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const fmtE=n=>'€ '+(+n).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+function fmtD(d){const p=d.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
+  document.querySelectorAll('section[role=tabpanel]').forEach(s=>s.hidden=(s.id!==b.dataset.t));
+});
+
+function askDelete(text,remove){
+  const dlg=$('#dlg');
+  $('#dlgTxt').textContent=text;
+  $('#dlgNo').onclick=()=>dlg.close();
+  $('#dlgYes').onclick=()=>{dlg.close();remove();persist();renderAll()};
+  dlg.showModal();
+}
+function clientiList(){return [...new Set(state.ins.filter(x=>x.t==='e').map(x=>x.c))].sort((a,b)=>a.localeCompare(b,'it'))}
+function fornitoriList(){return [...new Set(state.ins.filter(x=>x.t==='u').map(x=>x.c))].sort((a,b)=>a.localeCompare(b,'it'))}
+function fillClDL(){
+  const t=$('#i-t').value;
+  $('#dl-cl').innerHTML=(t==='u'?fornitoriList():clientiList()).map(c=>'<option value="'+esc(c)+'">').join('');
+  $('#i-c-lbl').textContent=t==='u'?'Fornitore':'Cliente';
+}
+function renderIns(){
+  fillClDL();
+  const rows=[...state.ins].sort((a,b)=>b.d.localeCompare(a.d));
+  $('#tbl-ins').innerHTML=rows.length?('<table><thead><tr><th>Data</th><th>Tipo</th><th>Nome</th><th class="n">Importo</th><th>Note</th><th></th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+fmtD(r.d)+'</td><td>'+(r.t==='u'?'Uscita':'Entrata')+'</td><td>'+esc(r.c)+'</td><td class="n '+(r.t==='u'?'neg':'pos')+'">'+(r.t==='u'?'− ':'')+fmtE(r.a)+'</td><td>'+esc(r.n)+'</td><td><button class="del" data-id="'+r.id+'">✕</button></td></tr>').join('')+
+    '</tbody></table>') : '<p class="empty">Nessun movimento registrato.</p>';
+  $('#tbl-ins').querySelectorAll('.del').forEach(b=>b.onclick=()=>{
+    const r=state.ins.find(x=>x.id===b.dataset.id);
+    askDelete(fmtD(r.d)+' · '+r.c+' · '+fmtE(r.a),()=>{state.ins=state.ins.filter(x=>x.id!==r.id)});
+  });
+}
+$('#i-t').onchange=fillClDL;
+$('#fi').onsubmit=e=>{
+  e.preventDefault();
+  const d=$('#i-d').value,ty=$('#i-t').value,c=$('#i-c').value.trim(),a=+(+$('#i-a').value).toFixed(2);
+  if(!d||!c||!a)return;
+  state.ins.push({id:uid(),d,t:ty,c,a,n:$('#i-n').value.trim()});
+  persist();$('#i-c').value='';$('#i-a').value='';$('#i-n').value='';
+  renderAll();
+};
+
+let cy=new Date().getFullYear(),cm=new Date().getMonth(),selDay=null,selSite=null;
+const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
+const entriesOn=dk=>state.cal.filter(x=>x.d===dk);
+const cantieriList=()=>[...new Set(state.cal.map(x=>x.s))].sort((a,b)=>a.localeCompare(b,'it'));
+function easterDate(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),hh=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-hh-k)%7,m=Math.floor((a+11*hh+22*l)/451),month=Math.floor((hh+l-7*m+114)/31),day=((hh+l-7*m+114)%31)+1;
+  return new Date(y,month-1,day);
+}
+function holidaysOf(y){
+  const e=easterDate(y),pq=new Date(e.getFullYear(),e.getMonth(),e.getDate()+1);
+  const dk=dt=>dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());
+  const m={};
+  m[dk(e)]='Pasqua';
+  m[y+'-01-01']='Capodanno';m[y+'-01-06']='Epifania';m[dk(pq)]='Pasquetta';
+  m[y+'-04-25']='Festa della Liberazione';m[y+'-05-01']='Festa dei Lavoratori';
+  m[y+'-06-02']='Festa della Repubblica';m[y+'-08-15']='Ferragosto';
+  m[y+'-11-01']='Ognissanti';m[y+'-12-08']='Immacolata Concezione';
+  m[y+'-12-25']='Natale';m[y+'-12-26']='Santo Stefano';
+  return m;
+}
+function renderCal(){
+  $('#cLbl').textContent=MESI[cm]+' '+cy;
+  const first=new Date(cy,cm,1).getDay(),lead=(first+6)%7,days=new Date(cy,cm+1,0).getDate();
+  const t=new Date(),todayK=keyOf(t.getFullYear(),t.getMonth(),t.getDate());
+  const hol=holidaysOf(cy);
+  let h=['L','M','M','G','V','S','D'].map(x=>'<span>'+x+'</span>').join('');
+  for(let i=0;i<lead;i++)h+='<div></div>';
+  for(let d=1;d<=days;d++){
+    const dk=keyOf(cy,cm,d),has=entriesOn(dk).length>0,dow=new Date(cy,cm,d).getDay();
+    let cls=[];
+    if(hol[dk])cls.push('hol');else if(dow===0)cls.push('sun');else if(dow===6)cls.push('sat');
+    if(dk===todayK)cls.push('today');if(dk===selDay)cls.push('sel');
+    h+='<button type="button" data-k="'+dk+'" class="'+cls.join(' ')+'">'+d+(has?'<i></i>':'')+'</button>';
+  }
+  $('#cGrid').innerHTML=h;
+  const items=Object.keys(hol).filter(k=>+k.slice(5,7)-1===cm).sort();
+  $('#holLine').innerHTML=items.length?items.map(k=>'<div><b>'+fmtD(k)+'</b> – '+esc(hol[k])+'</div>').join(''):'';
+  $('#cGrid').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{selDay=(selDay===b.dataset.k)?null:b.dataset.k;renderAll()});
+  renderDayBox();renderSites();
+}
+function renderDayBox(){
+  if(!selDay){$('#dayBox').innerHTML='';return}
+  const list=entriesOn(selDay);
+  $('#dayBox').innerHTML='<h2 style="margin-top:14px">'+fmtD(selDay)+'</h2>'+
+    (list.length?list.map(e=>'<div class="entry"><div><b>'+esc(e.s)+'</b><br><span style="color:var(--mute)">'+esc(e.a)+'</span></div><button class="del" data-id="'+e.id+'">✕</button></div>').join(''):'<p class="empty">Nessuna attività registrata.</p>')+
+    '<label for="ds-s">Cantiere</label><input type="text" id="ds-s" list="dl-s" placeholder="Es. Via Roma 12">'+
+    '<label for="ds-a">Attività svolta</label><input type="text" id="ds-a" placeholder="Facoltativo">'+
+    '<datalist id="dl-s">'+cantieriList().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
+    '<button class="btn w" id="ds-add" type="button">Aggiungi attività</button>';
+  $('#dayBox').querySelectorAll('.del').forEach(b=>b.onclick=()=>{
+    const r=state.cal.find(x=>x.id===b.dataset.id);
+    askDelete(fmtD(r.d)+' · '+r.s+(r.a?' · '+r.a:''),()=>{state.cal=state.cal.filter(x=>x.id!==r.id)});
+  });
+  $('#ds-add').onclick=()=>{
+    const s=$('#ds-s').value.trim();if(!s)return;
+    state.cal.push({id:uid(),d:selDay,s,a:$('#ds-a').value.trim()});
+    persist();renderAll();
+  };
+}
+function renderSites(){
+  const sites=cantieriList();
+  $('#siteChips').innerHTML=sites.length?sites.map(s=>'<span class="chip'+(s===selSite?' sel':'')+'" data-s="'+esc(s)+'">'+esc(s)+'</span>').join(''):'<p class="empty">Nessun cantiere registrato.</p>';
+  $('#siteChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{selSite=(selSite===c.dataset.s)?null:c.dataset.s;renderAll()});
+  if(!selSite){$('#siteBox').innerHTML='';return}
+  const list=state.cal.filter(x=>x.s===selSite).sort((a,b)=>b.d.localeCompare(a.d));
+  $('#siteBox').innerHTML='<h2 style="margin-top:14px">'+esc(selSite)+'</h2>'+list.map(e=>'<div class="entry"><span>'+fmtD(e.d)+'</span><span style="flex:1;text-align:right">'+esc(e.a||'—')+'</span><button class="del" data-id="'+e.id+'" aria-label="Elimina">✕</button></div>').join('');
+  $('#siteBox').querySelectorAll('.del').forEach(b=>b.onclick=()=>{
+    const r=state.cal.find(x=>x.id===b.dataset.id);
+    askDelete(fmtD(r.d)+' · '+r.s+(r.a?' · '+r.a:''),()=>{state.cal=state.cal.filter(x=>x.id!==r.id)});
+  });
+}
+$('#cPrev').onclick=()=>{cm--;if(cm<0){cm=11;cy--}renderAll()};
+$('#cNext').onclick=()=>{cm++;if(cm>11){cm=0;cy++}renderAll()};
+
+let ry=new Date().getFullYear(),selCli=null,selForn=null;
+function renderRie(){
+  $('#yLbl').textContent=ry;
+  const totE=Array(12).fill(0),totU=Array(12).fill(0);
+  state.ins.forEach(r=>{if(+r.d.slice(0,4)===ry){(r.t==='u'?totU:totE)[+r.d.slice(5,7)-1]+=r.a}});
+  const max=Math.max(1,...totE,...totU),W=600,H=220,slot=(W-30)/12,bw=(slot-8)/2;
+  let svg='<line x1="26" y1="'+(H-24)+'" x2="'+W+'" y2="'+(H-24)+'" stroke="var(--line)"/>';
+  for(let i=0;i<12;i++){
+    const x0=26+i*slot+4,he=Math.round(totE[i]/max*150),hu=Math.round(totU[i]/max*150);
+    svg+='<rect x="'+x0+'" y="'+(H-24-he)+'" width="'+bw+'" height="'+he+'" fill="var(--in)" rx="2"></rect>';
+    svg+='<rect x="'+(x0+bw+2)+'" y="'+(H-24-hu)+'" width="'+bw+'" height="'+hu+'" fill="var(--out)" rx="2"></rect>';
+    svg+='<text x="'+(26+i*slot+slot/2)+'" y="'+(H-8)+'" text-anchor="middle">'+MESI[i].slice(0,3)+'</text>';
+  }
+  $('#chart').innerHTML=svg;
+  renderCli();renderForn();
+}
+function renderCli(){
+  const cls=clientiList();
+  $('#cliChips').innerHTML=cls.length?cls.map(c=>'<span class="chip'+(c===selCli?' sel':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</span>').join(''):'<p class="empty">Nessun cliente registrato.</p>';
+  $('#cliChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{selCli=(selCli===c.dataset.c)?null:c.dataset.c;renderAll()});
+  if(!selCli){$('#cliBox').innerHTML='';return}
+  const list=state.ins.filter(x=>x.t==='e'&&x.c===selCli).sort((a,b)=>b.d.localeCompare(a.d));
+  const sum=list.reduce((s,x)=>s+x.a,0);
+  $('#cliBox').innerHTML='<h2 style="margin-top:14px">'+esc(selCli)+' — '+fmtE(sum)+'</h2>'+list.map(e=>'<div class="entry"><span>'+fmtD(e.d)+' '+esc(e.n)+'</span><b>'+fmtE(e.a)+'</b></div>').join('');
+}
+function renderForn(){
+  const fs=fornitoriList();
+  $('#fornChips').innerHTML=fs.length?fs.map(c=>'<span class="chip'+(c===selForn?' sel':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</span>').join(''):'<p class="empty">Nessun fornitore registrato.</p>';
+  $('#fornChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{selForn=(selForn===c.dataset.c)?null:c.dataset.c;renderAll()});
+  if(!selForn){$('#fornBox').innerHTML='';return}
+  const list=state.ins.filter(x=>x.t==='u'&&x.c===selForn).sort((a,b)=>b.d.localeCompare(a.d));
+  const sum=list.reduce((s,x)=>s+x.a,0);
+  $('#fornBox').innerHTML='<h2 style="margin-top:14px">'+esc(selForn)+' — '+fmtE(sum)+'</h2>'+list.map(e=>'<div class="entry"><span>'+fmtD(e.d)+' '+esc(e.n)+'</span><b>'+fmtE(e.a)+'</b></div>').join('');
+}
+$('#yPrev').onclick=()=>{ry--;renderAll()};
+$('#yNext').onclick=()=>{ry++;renderAll()};
+
+function renderAll(){renderIns();renderCal();renderRie()}
+$('#i-d').value=new Date().toISOString().slice(0,10);
+renderAll();
+
+$('#exp').onclick=async()=>{
+  const msg=$('#expMsg');msg.textContent='';
+  if(typeof XLSX==='undefined'){msg.textContent='Libreria Excel non caricata: controlla la connessione.';return}
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.ins.map(r=>({Data:fmtD(r.d),Tipo:r.t==='u'?'Uscita':'Entrata',Nome:r.c,Importo:r.a,Note:r.n}))),'Inserimenti');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.cal.map(r=>({Data:fmtD(r.d),Cantiere:r.s,Attivita:r.a}))),'Calendario');
+  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+  const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='cantieri.xlsx';document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+  msg.textContent='File esportato.';
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+</script>
+</body>
+</html>
