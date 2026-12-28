@@ -118,6 +118,13 @@ svg text{fill:var(--mute);font-size:11px;font-family:Figtree,sans-serif}
 <div class="card"><h2>Clienti</h2><div id="cliChips"></div><div id="cliBox"></div></div>
 <div class="card"><h2>Fornitori</h2><div id="fornChips"></div><div id="fornBox"></div></div>
 </section>
+
+<section id="v-op" role="tabpanel" hidden>
+<div class="card">
+<div class="navrow"><button class="btn gh" id="oPrev" type="button" aria-label="Mese precedente">‹</button><b id="oLbl"></b><button class="btn gh" id="oNext" type="button" aria-label="Mese successivo">›</button></div>
+<h2>Presenze operai</h2><div id="opBox"></div>
+</div>
+</section>
 </div>
 
 <dialog id="dlg">
@@ -130,6 +137,7 @@ svg text{fill:var(--mute);font-size:11px;font-family:Figtree,sans-serif}
 <button data-t="v-ins" aria-selected="true">Inserimenti</button>
 <button data-t="v-cal" aria-selected="false">Calendario</button>
 <button data-t="v-rie" aria-selected="false">Riepilogo</button>
+<button data-t="v-op" aria-selected="false">Operai</button>
 </div>
 
 <script>
@@ -225,22 +233,31 @@ function renderCal(){
   $('#cGrid').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{selDay=(selDay===b.dataset.k)?null:b.dataset.k;renderAll()});
   renderDayBox();renderSites();
 }
+function names(v){return [...new Set(v.split(',').map(x=>x.trim()).filter(Boolean))]}
+function operaiList(){return [...new Set(state.cal.flatMap(x=>names(x.o||'')))].sort((a,b)=>a.localeCompare(b,'it'))}
 function renderDayBox(){
   if(!selDay){$('#dayBox').innerHTML='';return}
   const list=entriesOn(selDay);
   $('#dayBox').innerHTML='<h2 style="margin-top:14px">'+fmtD(selDay)+'</h2>'+
-    (list.length?list.map(e=>'<div class="entry"><div><b>'+esc(e.s)+'</b><br><span style="color:var(--mute)">'+esc(e.a)+'</span></div><button class="del" data-id="'+e.id+'">✕</button></div>').join(''):'<p class="empty">Nessuna attività registrata.</p>')+
+    (list.length?list.map(e=>'<div class="entry"><div><b>'+esc(e.s)+'</b><br><span style="color:var(--mute)">'+esc(e.a)+'</span>'+(e.o?'<br><small>Operai: '+esc(e.o)+'</small>':'')+'</div><button class="del" data-id="'+e.id+'">✕</button></div>').join(''):'<p class="empty">Nessuna attività registrata.</p>')+
     '<label for="ds-s">Cantiere</label><input type="text" id="ds-s" list="dl-s" placeholder="Es. Via Roma 12">'+
     '<label for="ds-a">Attività svolta</label><input type="text" id="ds-a" placeholder="Facoltativo">'+
+    '<label for="ds-o">Operai presenti</label><input type="text" id="ds-o" placeholder="Nomi separati da virgola">'+
+    '<div style="margin-top:6px">'+operaiList().map(n=>'<button type="button" class="chip" data-o="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div>'+
     '<datalist id="dl-s">'+cantieriList().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
     '<button class="btn w" id="ds-add" type="button">Aggiungi attività</button>';
   $('#dayBox').querySelectorAll('.del').forEach(b=>b.onclick=()=>{
     const r=state.cal.find(x=>x.id===b.dataset.id);
     askDelete(fmtD(r.d)+' · '+r.s+(r.a?' · '+r.a:''),()=>{state.cal=state.cal.filter(x=>x.id!==r.id)});
   });
+  $('#dayBox').querySelectorAll('[data-o]').forEach(c=>c.onclick=()=>{
+    let l=names($('#ds-o').value);const n=c.dataset.o,on=l.includes(n);
+    l=on?l.filter(x=>x!==n):[...l,n];
+    $('#ds-o').value=l.join(', ');c.classList.toggle('sel',!on);
+  });
   $('#ds-add').onclick=()=>{
     const s=$('#ds-s').value.trim();if(!s)return;
-    state.cal.push({id:uid(),d:selDay,s,a:$('#ds-a').value.trim()});
+    state.cal.push({id:uid(),d:selDay,s,a:$('#ds-a').value.trim(),o:names($('#ds-o').value).join(', ')});
     persist();renderAll();
   };
 }
@@ -250,7 +267,7 @@ function renderSites(){
   $('#siteChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{selSite=(selSite===c.dataset.s)?null:c.dataset.s;renderAll()});
   if(!selSite){$('#siteBox').innerHTML='';return}
   const list=state.cal.filter(x=>x.s===selSite).sort((a,b)=>b.d.localeCompare(a.d));
-  $('#siteBox').innerHTML='<h2 style="margin-top:14px">'+esc(selSite)+'</h2>'+list.map(e=>'<div class="entry"><span>'+fmtD(e.d)+'</span><span style="flex:1;text-align:right">'+esc(e.a||'—')+'</span><button class="del" data-id="'+e.id+'" aria-label="Elimina">✕</button></div>').join('');
+  $('#siteBox').innerHTML='<h2 style="margin-top:14px">'+esc(selSite)+'</h2>'+list.map(e=>'<div class="entry"><span>'+fmtD(e.d)+'</span><span style="flex:1;text-align:right">'+esc(e.a||'—')+(e.o?'<br><small>Operai: '+esc(e.o)+'</small>':'')+'</span><button class="del" data-id="'+e.id+'" aria-label="Elimina">✕</button></div>').join('');
   $('#siteBox').querySelectorAll('.del').forEach(b=>b.onclick=()=>{
     const r=state.cal.find(x=>x.id===b.dataset.id);
     askDelete(fmtD(r.d)+' · '+r.s+(r.a?' · '+r.a:''),()=>{state.cal=state.cal.filter(x=>x.id!==r.id)});
@@ -296,7 +313,23 @@ function renderForn(){
 $('#yPrev').onclick=()=>{ry--;renderAll()};
 $('#yNext').onclick=()=>{ry++;renderAll()};
 
-function renderAll(){renderIns();renderCal();renderRie()}
+let oy=new Date().getFullYear(),om=new Date().getMonth(),selOp=null;
+function renderOp(){
+  $('#oLbl').textContent=MESI[om]+' '+oy;
+  const month=oy+'-'+pad(om+1),days={};
+  state.cal.filter(x=>x.d.startsWith(month)).forEach(x=>names(x.o||'').forEach(n=>(days[n]=days[n]||new Set()).add(x.d)));
+  const list=Object.keys(days).sort((a,b)=>a.localeCompare(b,'it'));
+  $('#opBox').innerHTML=list.length?'<table><thead><tr><th>Operaio</th><th style="text-align:right">Giorni presenti</th></tr></thead><tbody>'+list.map(n=>'<tr><td><button type="button" class="chip'+(n===selOp?' sel':'')+'" data-w="'+esc(n)+'" style="margin:0">'+esc(n)+'</button></td><td class="n">'+days[n].size+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">Nessuna presenza in questo mese.</p>';
+  $('#opBox').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{selOp=selOp===b.dataset.w?null:b.dataset.w;renderOp()});
+  if(days[selOp]){
+    $('#opBox').innerHTML+='<h2 style="margin-top:14px">'+esc(selOp)+'</h2>'+[...days[selOp]].sort().map(d=>'<div class="entry"><span>'+fmtD(d)+'</span><span style="text-align:right">'+esc([...new Set(state.cal.filter(x=>x.d===d&&names(x.o||'').includes(selOp)).map(x=>x.s))].join(', '))+'</span></div>').join('');
+    $('#opBox').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{selOp=selOp===b.dataset.w?null:b.dataset.w;renderOp()});
+  }
+}
+$('#oPrev').onclick=()=>{om--;if(om<0){om=11;oy--}renderOp()};
+$('#oNext').onclick=()=>{om++;if(om>11){om=0;oy++}renderOp()};
+
+function renderAll(){renderIns();renderCal();renderRie();renderOp()}
 $('#i-d').value=new Date().toISOString().slice(0,10);
 renderAll();
 
@@ -305,7 +338,7 @@ $('#exp').onclick=async()=>{
   if(typeof XLSX==='undefined'){msg.textContent='Libreria Excel non caricata: controlla la connessione.';return}
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.ins.map(r=>({Data:fmtD(r.d),Tipo:r.t==='u'?'Uscita':'Entrata',Nome:r.c,Importo:r.a,Note:r.n}))),'Inserimenti');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.cal.map(r=>({Data:fmtD(r.d),Cantiere:r.s,Attivita:r.a}))),'Calendario');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.cal.map(r=>({Data:fmtD(r.d),Cantiere:r.s,Attivita:r.a,Operai:r.o||''}))),'Calendario');
   const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
   const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const link=document.createElement('a');
