@@ -4,12 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cantieri</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#0F6B7A">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Cantieri">
+<meta name="claude:search" content="Web app locale per la gestione dei cantieri: inserimento dei pagamenti dei clienti, calendario dei cantieri con le attività svolte ogni giorno, riepilogo annuale degli incassi mensili con elenco di clienti e cantieri, esportazione dei dati in Excel. Simile a un registro di cantiere e contabilità clienti, senza alcun server esterno.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -340,13 +335,15 @@ $('#exp').onclick=async()=>{
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.ins.map(r=>({Data:fmtD(r.d),Tipo:r.t==='u'?'Uscita':'Entrata',Nome:r.c,Importo:r.a,Note:r.n}))),'Inserimenti');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.cal.map(r=>({Data:fmtD(r.d),Cantiere:r.s,Attivita:r.a,Operai:r.o||''}))),'Calendario');
   const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
-  const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  const link=document.createElement('a');
-  link.href=url;link.download='cantieri.xlsx';document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),2000);
-  msg.textContent='File esportato.';
+  try{
+    const dl=(typeof claude!=='undefined'&&claude.use)?await claude.use('downloads'):null;
+    if(!dl){msg.textContent='Esportazione non disponibile in questa visualizzazione.';return}
+    await dl.save({filename:'cantieri.xlsx',data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
+    msg.textContent='File esportato.';
+  }catch(err){
+    msg.textContent=(err&&err.code==='declined')?'':'Esportazione non riuscita.';
+  }
 };
-if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js').catch(()=>{});
 </script>
 </body>
 </html>
