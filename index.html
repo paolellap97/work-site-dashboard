@@ -123,6 +123,8 @@ svg text{fill:var(--mute);font-size:11px;font-family:Figtree,sans-serif}
 <div class="card">
 <div class="navrow"><button class="btn gh" id="oPrev" type="button" aria-label="Mese precedente">‹</button><b id="oLbl"></b><button class="btn gh" id="oNext" type="button" aria-label="Mese successivo">›</button></div>
 <h2>Presenze operai</h2><div id="opBox"></div>
+<button class="btn w" id="opExp" type="button">Estrai Excel del mese</button>
+<div class="sub" id="opMsg" role="status"></div>
 </div>
 </section>
 </div>
@@ -315,6 +317,7 @@ $('#yNext').onclick=()=>{ry++;renderAll()};
 
 let oy=new Date().getFullYear(),om=new Date().getMonth(),selOp=null;
 function renderOp(){
+  $('#opMsg').textContent='';
   $('#oLbl').textContent=MESI[om]+' '+oy;
   const month=oy+'-'+pad(om+1),days={};
   state.cal.filter(x=>x.d.startsWith(month)).forEach(x=>names(x.o||'').forEach(n=>(days[n]=days[n]||new Set()).add(x.d)));
@@ -339,12 +342,35 @@ $('#exp').onclick=async()=>{
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.ins.map(r=>({Data:fmtD(r.d),Tipo:r.t==='u'?'Uscita':'Entrata',Nome:r.c,Importo:r.a,Note:r.n}))),'Inserimenti');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(state.cal.map(r=>({Data:fmtD(r.d),Cantiere:r.s,Attivita:r.a,Operai:r.o||''}))),'Calendario');
-  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
-  const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  const link=document.createElement('a');
-  link.href=url;link.download='cantieri.xlsx';document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),2000);
-  msg.textContent='File esportato.';
+  await saveXlsx(wb,'cantieri.xlsx',msg);
+};
+async function saveXlsx(wb,filename,msg){
+  const data=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  try{
+    if(typeof claude!=='undefined'&&claude.use){
+      const dl=await claude.use('downloads');
+      if(!dl){msg.textContent='Esportazione non disponibile in questa visualizzazione.';return}
+      await dl.save({filename,data});
+    }else{
+      const url=URL.createObjectURL(data),link=document.createElement('a');
+      link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+    msg.textContent='File esportato.';
+  }catch(err){
+    msg.textContent=(err&&err.code==='declined')?'':'Esportazione non riuscita.';
+  }
+}
+$('#opExp').onclick=async()=>{
+  const msg=$('#opMsg');msg.textContent='';
+  if(typeof XLSX==='undefined'){msg.textContent='Libreria Excel non caricata: controlla la connessione.';return}
+  const month=oy+'-'+pad(om+1),byDate={},byName={};
+  state.cal.filter(x=>x.d.startsWith(month)).forEach(x=>names(x.o||'').forEach(n=>{(byDate[x.d]=byDate[x.d]||new Set()).add(n);(byName[n]=byName[n]||new Set()).add(x.d)}));
+  if(!Object.keys(byDate).length){msg.textContent='Nessuna presenza in questo mese.';return}
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(Object.keys(byDate).sort().map(d=>({Data:fmtD(d),Operai:[...byDate[d]].join(', ')}))),'Presenze');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(Object.keys(byName).sort((a,b)=>a.localeCompare(b,'it')).map(n=>({Operaio:n,Giornate:byName[n].size}))),'Riepilogo');
+  await saveXlsx(wb,'estrazione giornate operai - '+MESI[om].toLowerCase()+'.xlsx',msg);
 };
 if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js').catch(()=>{});
 </script>
